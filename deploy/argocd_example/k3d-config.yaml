@@ -1,0 +1,33 @@
+# k3d cluster configuration for local ArgoCD testing
+# Creates a lightweight K3s cluster with port mappings for ArgoCD UI and LiteLLM services
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: litellm-argocd
+servers: 1
+agents: 0 # single-node is sufficient for local testing
+ports:
+  # ArgoCD UI (NodePort 30080 → localhost:30080)
+  - port: 30080:30080
+    nodeFilters:
+      - server:0
+  # LiteLLM API (NodePort 30040 → localhost:30040)
+  - port: 30040:30040
+    nodeFilters:
+      - server:0
+  # LiteLLM Admin UI (NodePort 30041 → localhost:30041)
+  - port: 30041:30041
+    nodeFilters:
+      - server:0
+options:
+  k3d:
+    wait: true
+    timeout: "120s"
+  k3s:
+    extraArgs:
+      - arg: "--disable=traefik" # we don't need an ingress controller for local testing
+        nodeFilters:
+          - server:*
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true

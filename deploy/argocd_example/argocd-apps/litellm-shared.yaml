@@ -1,0 +1,32 @@
+# ArgoCD Application: litellm-shared
+# Deploys shared infrastructure: Namespace, ConfigMap, Secrets
+# These resources are referenced by both litellm-api and litellm-admin.
+#
+# For LOCAL testing (bootstrap.sh), this is applied via kubectl since we don't
+# have a remote git repo. For PRODUCTION, point repoURL to your actual git repo.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: litellm-shared
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1" # sync before api and admin
+spec:
+  project: default
+  source:
+    # PRODUCTION: replace with your git repo URL
+    repoURL: https://github.com/YOUR_ORG/litellm.git
+    targetRevision: main
+    path: deploy/argocd_example/litellm-shared
+    directory:
+      recurse: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: litellm
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

@@ -1,0 +1,38 @@
+# Docker Compose for ancillary services (PostgreSQL)
+# K3s + ArgoCD are managed by k3d via bootstrap.sh, NOT by docker-compose.
+#
+# Usage:
+#   docker compose up -d     # start PostgreSQL
+#   ./bootstrap.sh           # create k3d cluster, install ArgoCD, deploy LiteLLM apps
+
+services:
+  db:
+    image: postgres:16
+    restart: always
+    container_name: litellm_argocd_db
+    environment:
+      POSTGRES_DB: litellm
+      POSTGRES_USER: llmproxy
+      POSTGRES_PASSWORD: dbpassword9090
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d litellm -U llmproxy"]
+      interval: 1s
+      timeout: 5s
+      retries: 10
+    # Connect to the k3d network so K8s pods can reach this DB
+    networks:
+      - k3d-litellm-argocd
+
+networks:
+  k3d-litellm-argocd:
+    # k3d creates this network automatically when the cluster is named "litellm-argocd"
+    # We declare it as external so docker-compose joins it (after cluster creation)
+    external: true
+
+volumes:
+  postgres_data:
+    name: litellm_argocd_postgres_data

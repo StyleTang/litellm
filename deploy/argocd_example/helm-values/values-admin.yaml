@@ -1,0 +1,98 @@
+# values-admin.yaml
+# LiteLLM Admin UI + Management Endpoints
+# Serves /ui/*, /sso/*, /key/*, /team/*, /user/*, /model/* etc.
+# Lightweight deployment — separate from API for independent monitoring
+
+fullnameOverride: "litellm-admin"
+
+image:
+  repository: ghcr.io/berriai/litellm-database
+  pullPolicy: IfNotPresent
+  tag: "main-stable"
+
+# Use shared ConfigMap (managed by litellm-shared app)
+proxyConfigMap:
+  create: false
+  name: litellm-shared-config
+  key: config.yaml
+
+# Use shared master key secret
+masterkeySecretName: litellm-shared-masterkey
+masterkeySecretKey: masterkey
+
+# THIS release owns DB migrations
+# For local testing via helm install, use Helm hooks.
+# For ArgoCD-managed production, switch to argocd hooks.
+migrationJob:
+  enabled: true
+  hooks:
+    argocd:
+      enabled: false  # use helm hooks for local testing
+    helm:
+      enabled: true   # runs as pre-install/pre-upgrade hook
+# Use external PostgreSQL (docker-compose DB on k3d network)
+db:
+  useExisting: true
+  endpoint: litellm_argocd_db
+  database: litellm
+  url: "postgresql://$(DATABASE_USERNAME):$(DATABASE_PASSWORD)@$(DATABASE_HOST)/$(DATABASE_NAME)"
+  secret:
+    name: litellm-db-credentials
+    usernameKey: username
+    passwordKey: password
+  deployStandalone: false
+
+# Expose via NodePort for local testing
+# NOTE: The chart's service template doesn't support nodePort natively.
+# bootstrap.sh patches the service after install to assign a specific port.
+service:
+  type: NodePort
+  port: 4000
+
+# Admin-specific resource allocation
+resources:
+  requests:
+    cpu: "100m"
+    memory: "512Mi"
+  limits:
+    cpu: "1000m"
+    memory: "2Gi"
+
+# Admin-specific autoscaling (independent from API)
+autoscaling:
+  enabled: false # disabled for local testing; enable in production
+
+replicaCount: 1
+
+# Health probes
+livenessProbe:
+  path: /health/liveliness
+  initialDelaySeconds: 10
+  periodSeconds: 10
+  timeoutSeconds: 5
+  successThreshold: 1
+  failureThreshold: 3
+
+readinessProbe:
+  path: /health/readiness
+  initialDelaySeconds: 10
+  periodSeconds: 10
+  timeoutSeconds: 5
+  successThreshold: 1
+  failureThreshold: 3
+
+startupProbe:
+  path: /health/readiness
+  initialDelaySeconds: 10
+  periodSeconds: 5
+  timeoutSeconds: 5
+  successThreshold: 1
+  failureThreshold: 30
+
+# No ingress — using NodePort for local testing
+ingress:
+  enabled: false
+
+# Pod security
+podSecurityContext: {}
+securityContext: {}

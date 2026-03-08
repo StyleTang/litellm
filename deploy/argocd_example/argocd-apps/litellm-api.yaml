@@ -1,0 +1,39 @@
+# ArgoCD Application: litellm-api
+# Deploys the LiteLLM API Gateway via Helm chart
+# Uses shared ConfigMap/Secrets from litellm-shared app
+#
+# For LOCAL testing (bootstrap.sh), this is deployed via helm install since we
+# don't have a remote Helm chart repo. For PRODUCTION, point repoURL to your
+# Helm chart repository (OCI or HTTP).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: litellm-api
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0" # sync after shared
+spec:
+  project: default
+  source:
+    # PRODUCTION: replace with your Helm chart repo
+    # Option A: OCI registry
+    #   chart: litellm-helm
+    #   repoURL: oci://ghcr.io/berriai
+    # Option B: Git repo containing the chart
+    repoURL: https://github.com/YOUR_ORG/litellm.git
+    targetRevision: main
+    path: deploy/charts/litellm-helm
+    helm:
+      releaseName: litellm-api
+      valueFiles:
+        - ../../../deploy/argocd_example/helm-values/values-api.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: litellm
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

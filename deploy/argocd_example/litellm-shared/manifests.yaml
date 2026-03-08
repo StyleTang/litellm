@@ -1,0 +1,48 @@
+# Namespace for LiteLLM deployments
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: litellm
+---
+# Shared ConfigMap: proxy configuration used by BOTH api and admin deployments.
+# Single source of truth — avoids config drift between releases.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: litellm-shared-config
+  namespace: litellm
+data:
+  config.yaml: |
+    general_settings:
+      master_key: os.environ/PROXY_MASTER_KEY
+
+    model_list:
+      # A fake model for testing — works without real API keys
+      - model_name: fake-openai-endpoint
+        litellm_params:
+          model: openai/fake
+          api_key: fake-key
+          api_base: https://exampleopenaiendpoint-production.up.railway.app/
+---
+# Shared master key secret — both deployments must use the same key
+# so they can authenticate against the same DB state.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: litellm-shared-masterkey
+  namespace: litellm
+type: Opaque
+stringData:
+  masterkey: "sk-litellm-argocd-test-key-1234"
+---
+# Database credentials secret
+# The DB host points to the Docker container on the k3d network.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: litellm-db-credentials
+  namespace: litellm
+type: Opaque
+stringData:
+  username: "llmproxy"
+  password: "dbpassword9090"
