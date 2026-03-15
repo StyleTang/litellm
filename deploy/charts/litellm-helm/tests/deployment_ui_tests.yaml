@@ -1,0 +1,244 @@
+suite: UI Deployment Tests
+templates:
+  - deployment-ui.yaml
+  - deployment.tpl
+  - configmap-litellm.yaml
+tests:
+  - it: should not create UI deployment by default
+    template: deployment-ui.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should create UI deployment when ui.enabled is true
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Deployment
+
+  - it: should use correct name with -ui suffix
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+    asserts:
+      - matchRegex:
+          path: metadata.name
+          pattern: -litellm-ui$
+
+  - it: should use UI-specific selector labels
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: litellm-ui
+            app.kubernetes.io/instance: RELEASE-NAME
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: litellm-ui
+
+  - it: should include component label in metadata
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: ui
+
+  - it: should use ui.replicaCount when set
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+      ui.replicaCount: 3
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 3
+
+  - it: should fall back to root replicaCount when ui.replicaCount is not set
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+      ui.replicaCount: null
+      replicaCount: 5
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 5
+
+  - it: should always render replicas (no autoscaling for UI)
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+    asserts:
+      - exists:
+          path: spec.replicas
+
+  - it: should use UI-specific resources when set
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+      ui.resources:
+        limits:
+          cpu: 200m
+          memory: 512Mi
+        requests:
+          cpu: 100m
+          memory: 256Mi
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.cpu
+          value: 200m
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 512Mi
+
+  - it: should fall back to root resources when ui.resources is empty
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+      resources:
+        limits:
+          cpu: 1
+          memory: 2Gi
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.cpu
+          value: 1
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 2Gi
+
+  - it: should use UI-specific tolerations when set
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+      ui.tolerations:
+        - key: ui-only
+          operator: Exists
+          effect: NoSchedule
+    asserts:
+      - equal:
+          path: spec.template.spec.tolerations[0].key
+          value: ui-only
+
+  - it: should fall back to root tolerations when ui.tolerations is empty
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+      tolerations:
+        - key: shared-toleration
+          operator: Exists
+    asserts:
+      - equal:
+          path: spec.template.spec.tolerations[0].key
+          value: shared-toleration
+
+  - it: should use UI-specific nodeSelector when set
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+      ui.nodeSelector:
+        node-type: ui
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector.node-type
+          value: ui
+
+  - it: should use UI-specific affinity when set
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+      ui.affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: topology.kubernetes.io/zone
+                operator: In
+                values:
+                - us-west-2a
+    asserts:
+      - equal:
+          path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].key
+          value: topology.kubernetes.io/zone
+
+  - it: should use UI-specific deploymentAnnotations when set
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+      ui.deploymentAnnotations:
+        custom-annotation: ui-value
+    asserts:
+      - equal:
+          path: metadata.annotations.custom-annotation
+          value: ui-value
+
+  - it: should fall back to root deploymentAnnotations when ui-specific not set
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+      deploymentAnnotations:
+        shared-annotation: root-value
+    asserts:
+      - equal:
+          path: metadata.annotations.shared-annotation
+          value: root-value
+
+  - it: should use UI-specific deploymentLabels when set
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+      ui.deploymentLabels:
+        team: frontend
+    asserts:
+      - equal:
+          path: metadata.labels.team
+          value: frontend
+
+  - it: should use UI-specific podAnnotations when set
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+      ui.podAnnotations:
+        prometheus.io/scrape: "true"
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["prometheus.io/scrape"]
+          value: "true"
+
+  - it: should use UI-specific strategy when set
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+      ui.strategy:
+        type: Recreate
+    asserts:
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+
+  - it: should not render minReadySeconds for UI deployment
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+      deploymentMinReadySeconds: 30
+    asserts:
+      - notExists:
+          path: spec.minReadySeconds
+
+  - it: should use -ui suffix for container name
+    template: deployment-ui.yaml
+    set:
+      ui.enabled: true
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].name
+          pattern: -ui$

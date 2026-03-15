@@ -1,6 +1,7 @@
 {{- if .Values.ingress.enabled -}}
 {{- $fullName := include "litellm.fullname" . -}}
 {{- $svcPort := .Values.service.port -}}
+{{- $uiEnabled := .Values.ui.enabled -}}
 {{- if and .Values.ingress.className (not (semverCompare ">=1.18-0" .Capabilities.KubeVersion.GitVersion)) }}
   {{- if not (hasKey .Values.ingress.annotations "kubernetes.io/ingress.class") }}
   {{- $_ := set .Values.ingress.annotations "kubernetes.io/ingress.class" .Values.ingress.className}}
@@ -44,6 +45,26 @@ spec:
     - host: {{ .host | quote }}
       http:
         paths:
+          {{- if $uiEnabled }}
+          {{- $uiFullName := include "litellm.ui.fullname" $ -}}
+          {{- $uiSvcPort := ($.Values.ui.service.port | default $.Values.service.port) -}}
+          {{- range ($.Values.ui.ingress.paths | default (list (dict "path" "/ui" "pathType" "Prefix"))) }}
+          - path: {{ .path }}
+            {{- if and .pathType (semverCompare ">=1.18-0" $.Capabilities.KubeVersion.GitVersion) }}
+            pathType: {{ .pathType }}
+            {{- end }}
+            backend:
+              {{- if semverCompare ">=1.19-0" $.Capabilities.KubeVersion.GitVersion }}
+              service:
+                name: {{ $uiFullName }}
+                port:
+                  number: {{ $uiSvcPort }}
+              {{- else }}
+              serviceName: {{ $uiFullName }}
+              servicePort: {{ $uiSvcPort }}
+              {{- end }}
+          {{- end }}
+          {{- end }}
           {{- range .paths }}
           - path: {{ .path }}
             {{- if and .pathType (semverCompare ">=1.18-0" $.Capabilities.KubeVersion.GitVersion) }}

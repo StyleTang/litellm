@@ -1,0 +1,128 @@
+suite: Backward Compatibility - API Deployment unaffected by UI changes
+templates:
+  - deployment.yaml
+  - deployment.tpl
+  - configmap-litellm.yaml
+tests:
+  - it: should still produce a Deployment for the API with default values
+    template: deployment.yaml
+    asserts:
+      - isKind:
+          of: Deployment
+      - matchRegex:
+          path: metadata.name
+          pattern: -litellm$
+
+  - it: should use original selector labels (not UI labels)
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: litellm
+            app.kubernetes.io/instance: RELEASE-NAME
+
+  - it: should not have component label in API metadata
+    template: deployment.yaml
+    asserts:
+      - notExists:
+          path: metadata.labels["app.kubernetes.io/component"]
+
+  - it: should still render replicas from root replicaCount
+    template: deployment.yaml
+    set:
+      replicaCount: 3
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 3
+
+  - it: should still omit replicas when autoscaling is enabled
+    template: deployment.yaml
+    set:
+      autoscaling.enabled: true
+    asserts:
+      - notExists:
+          path: spec.replicas
+
+  - it: should still render minReadySeconds for API
+    template: deployment.yaml
+    set:
+      deploymentMinReadySeconds: 10
+    asserts:
+      - equal:
+          path: spec.minReadySeconds
+          value: 10
+
+  - it: should still use root tolerations for API
+    template: deployment.yaml
+    set:
+      tolerations:
+        - key: node-role.kubernetes.io/master
+          operator: Exists
+          effect: NoSchedule
+    asserts:
+      - equal:
+          path: spec.template.spec.tolerations[0].key
+          value: node-role.kubernetes.io/master
+
+  - it: should still use root resources for API
+    template: deployment.yaml
+    set:
+      resources:
+        limits:
+          cpu: 500m
+          memory: 2Gi
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.cpu
+          value: 500m
+
+  - it: should still use root deploymentAnnotations for API
+    template: deployment.yaml
+    set:
+      deploymentAnnotations:
+        test-annotation: api-value
+    asserts:
+      - equal:
+          path: metadata.annotations.test-annotation
+          value: api-value
+
+  - it: should not be affected by ui.enabled being true
+    template: deployment.yaml
+    set:
+      ui.enabled: true
+      image.tag: test
+    asserts:
+      - isKind:
+          of: Deployment
+      - matchRegex:
+          path: metadata.name
+          pattern: -litellm$
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/berriai/litellm-database:test
+
+  - it: should not use ui-specific overrides for API deployment
+    template: deployment.yaml
+    set:
+      ui.enabled: true
+      ui.replicaCount: 99
+      ui.resources:
+        limits:
+          cpu: 200m
+      replicaCount: 2
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value: {}
+
+  - it: should use empty container name suffix for API
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: litellm

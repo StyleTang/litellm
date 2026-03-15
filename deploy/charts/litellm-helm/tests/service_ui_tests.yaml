@@ -1,0 +1,89 @@
+suite: UI Service Tests
+templates:
+  - service-ui.yaml
+tests:
+  - it: should not create UI service by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should create UI service when ui.enabled is true
+    set:
+      ui.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Service
+
+  - it: should use correct name with -ui suffix
+    set:
+      ui.enabled: true
+    asserts:
+      - matchRegex:
+          path: metadata.name
+          pattern: -litellm-ui$
+
+  - it: should fall back to root service port when ui.service.port is null
+    set:
+      ui.enabled: true
+      service.port: 4000
+    asserts:
+      - equal:
+          path: spec.ports[0].port
+          value: 4000
+
+  - it: should use UI-specific port when set
+    set:
+      ui.enabled: true
+      ui.service.port: 3000
+    asserts:
+      - equal:
+          path: spec.ports[0].port
+          value: 3000
+
+  - it: should fall back to root service type when ui.service.type is null
+    set:
+      ui.enabled: true
+      service.type: ClusterIP
+    asserts:
+      - equal:
+          path: spec.type
+          value: ClusterIP
+
+  - it: should use UI-specific service type when set
+    set:
+      ui.enabled: true
+      ui.service.type: NodePort
+    asserts:
+      - equal:
+          path: spec.type
+          value: NodePort
+
+  - it: should use UI-specific selector labels (different from API)
+    set:
+      ui.enabled: true
+    asserts:
+      - equal:
+          path: spec.selector
+          value:
+            app.kubernetes.io/name: litellm-ui
+            app.kubernetes.io/instance: RELEASE-NAME
+
+  - it: should add service annotations when set
+    set:
+      ui.enabled: true
+      ui.service.annotations:
+        cloud.google.com/load-balancer-type: Internal
+    asserts:
+      - equal:
+          path: metadata.annotations["cloud.google.com/load-balancer-type"]
+          value: Internal
+
+  - it: should include component label
+    set:
+      ui.enabled: true
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: ui

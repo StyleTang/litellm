@@ -1,6 +1,7 @@
 suite: test deployment
 templates:
   - deployment.yaml
+  - deployment.tpl
   - configmap-litellm.yaml
 tests:
   - it: should work

@@ -1,0 +1,12 @@
+{{- if .Values.ui.enabled }}
+{{- include "litellm.deployment" (dict
+  "context" .
+  "fullnameHelper" "litellm.ui.fullname"
+  "labelsHelper" "litellm.ui.labels"
+  "selectorLabelsHelper" "litellm.ui.selectorLabels"
+  "containerNameSuffix" "-ui"
+  "component" .Values.ui
+  "showMinReadySeconds" false
+  "kedaEnabled" false
+) }}
+{{- end }}

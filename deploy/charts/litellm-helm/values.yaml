@@ -378,3 +378,30 @@ serviceMonitor:
   namespaceSelector:
     matchNames: []
     # - test-namespace
+
+# --- UI Component (optional separate deployment for Admin UI) ---
+# When enabled, creates a separate Deployment + Service for the Admin UI,
+# allowing independent monitoring, scaling and alerting from the API.
+# All values below override the corresponding root-level values for the UI pods.
+# When a value is null or empty, the root-level value is used as fallback.
+ui:
+  enabled: false
+  replicaCount: 1
+  resources: {}
+  podAnnotations: {}
+  podLabels: {}
+  deploymentAnnotations: {}
+  deploymentLabels: {}
+  strategy: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  service:
+    type: null      # Falls back to .Values.service.type
+    port: null      # Falls back to .Values.service.port
+    annotations: {}
+    loadBalancerClass: ""
+  ingress:
+    paths:
+      - path: /ui
+        pathType: Prefix
