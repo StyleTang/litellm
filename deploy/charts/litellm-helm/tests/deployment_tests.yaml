@@ -320,3 +320,67 @@ tests:
     asserts:
       - notExists:
           path: spec.minReadySeconds
+
+  # --- Backward compatibility: API deployment unaffected by UI changes ---
+
+  - it: should use original selector labels (not UI labels)
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: litellm
+            app.kubernetes.io/instance: RELEASE-NAME
+
+  - it: should not have component label in API metadata
+    template: deployment.yaml
+    asserts:
+      - notExists:
+          path: metadata.labels["app.kubernetes.io/component"]
+
+  - it: should omit replicas when autoscaling is enabled
+    template: deployment.yaml
+    set:
+      autoscaling.enabled: true
+    asserts:
+      - notExists:
+          path: spec.replicas
+
+  - it: should not be affected by ui.enabled being true
+    template: deployment.yaml
+    set:
+      ui.enabled: true
+      image.tag: test
+    asserts:
+      - isKind:
+          of: Deployment
+      - matchRegex:
+          path: metadata.name
+          pattern: -litellm$
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/berriai/litellm-database:test
+
+  - it: should not use ui-specific overrides for API deployment
+    template: deployment.yaml
+    set:
+      ui.enabled: true
+      ui.replicaCount: 99
+      ui.resources:
+        limits:
+          cpu: 200m
+      replicaCount: 2
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value: {}
+
+  - it: should use empty container name suffix for API
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: litellm

@@ -1,0 +1,26 @@
+# =============================================================================
+# Deployment-UI Helm Template Test Suite - Docker Compose
+# =============================================================================
+# Validates the separate UI Deployment Helm templates for litellm-helm.
+#
+# Usage:
+#   docker compose up --build --abort-on-container-exit
+#
+# What it tests:
+#   Phase 1: helm-unittest  - structured YAML assertions for all UI resources
+#   Phase 2: helm template  - rendering scenarios with output validation
+# =============================================================================
+
+services:
+  deployment-ui-helm-test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      # Mount the full litellm-helm chart (read-only)
+      - ../../deploy/charts/litellm-helm:/charts/litellm-helm:ro
+      # Mount the test script
+      - ./run-tests.sh:/tests/run-tests.sh:ro
+    command: ["/tests/run-tests.sh"]
+    # No network needed — pure template rendering
+    network_mode: "none"

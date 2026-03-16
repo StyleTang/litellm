@@ -43,3 +43,115 @@ tests:
       - equal:
           path: metadata.annotations["kubernetes.io/ingress.class"]
           value: "nginx"
+
+  # ── UI Ingress Path Tests ──────────────────────────────────────────────────
+
+  - it: should not render UI paths when ui.enabled is false
+    set:
+      ingress.enabled: true
+      ingress.hosts:
+        - host: example.com
+          paths:
+            - path: /
+              pathType: Prefix
+    asserts:
+      - hasDocuments:
+          count: 1
+      - notContains:
+          path: spec.rules[0].http.paths
+          content:
+            path: /ui
+          any: true
+
+  - it: should render UI paths when both ingress and ui are enabled
+    set:
+      ingress.enabled: true
+      ui.enabled: true
+      ingress.hosts:
+        - host: example.com
+          paths:
+            - path: /
+              pathType: Prefix
+    asserts:
+      - contains:
+          path: spec.rules[0].http.paths
+          content:
+            path: /ui
+          any: true
+
+  - it: should render UI paths before API paths
+    set:
+      ingress.enabled: true
+      ui.enabled: true
+      ingress.hosts:
+        - host: example.com
+          paths:
+            - path: /
+              pathType: Prefix
+    asserts:
+      - matchRegex:
+          path: spec.rules[0].http.paths[0].path
+          pattern: ^/ui$
+
+  - it: should use custom ui.ingress.paths when set
+    set:
+      ingress.enabled: true
+      ui.enabled: true
+      ui.ingress.paths:
+        - path: /dashboard
+          pathType: Prefix
+      ingress.hosts:
+        - host: example.com
+          paths:
+            - path: /
+              pathType: Prefix
+    asserts:
+      - contains:
+          path: spec.rules[0].http.paths
+          content:
+            path: /dashboard
+          any: true
+
+  - it: should point UI paths to UI service name
+    set:
+      ingress.enabled: true
+      ui.enabled: true
+      ingress.hosts:
+        - host: example.com
+          paths:
+            - path: /
+              pathType: Prefix
+    asserts:
+      - matchRegex:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          pattern: -litellm-ui$
+
+  - it: should use ui.service.port for UI backend when set
+    set:
+      ingress.enabled: true
+      ui.enabled: true
+      ui.service.port: 3000
+      ingress.hosts:
+        - host: example.com
+          paths:
+            - path: /
+              pathType: Prefix
+    asserts:
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.port.number
+          value: 3000
+
+  - it: should fall back to root service.port for UI backend when ui.service.port is null
+    set:
+      ingress.enabled: true
+      ui.enabled: true
+      service.port: 4000
+      ingress.hosts:
+        - host: example.com
+          paths:
+            - path: /
+              pathType: Prefix
+    asserts:
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.port.number
+          value: 4000
